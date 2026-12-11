@@ -6,6 +6,7 @@ from app.retrieval import search_policies
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
+from google.genai.errors import APIError
 
 load_dotenv()
 
@@ -23,7 +24,8 @@ class AskRequest(BaseModel):
                                                                                                                                                                                                                                                                                                                                                                                                                               
 @app.get("/health")                                                                                                 
 def health_check():
-    return {"status": "ok"}    
+    return {"status": "ok"} 
+
 @app.post("/ask")
 def ask_question(request: AskRequest):
     try:
@@ -46,16 +48,12 @@ def ask_question(request: AskRequest):
             detail=str(error)
         )
 
-    answer = generate_answer(
-        request.question,
-        results
-    )
-
-    return {
-        "question": request.question,
-        "answer": answer,
-        "sources": results
-    }
+    except APIError:
+        raise HTTPException(
+            status_code=503,
+            detail="The AI service is temporarily unavailable. Please try again later."
+        )
+ 
 
 if __name__ == "__main__":
     port = int(os.getenv("PORT", "8000"))
